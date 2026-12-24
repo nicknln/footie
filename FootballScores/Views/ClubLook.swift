@@ -107,8 +107,11 @@ struct MatchBanner: View {
                     Text(team.shortName).font(.z(isCompact ? .callout : .title3)).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.7)
                     YourStar(team: team).font(.z(.caption)).foregroundStyle(.yellow)
                 }
-                if note == nil, !store.hidesScores, let standing = store.standing(of: team.id, in: match.league) {
-                    Text(standing.rank.ordinal).font(.z(.callout))
+                HStack(spacing: z(5)) {
+                    SideLabel(team: team, match: match)
+                    if note == nil, !store.hidesScores, let standing = store.standing(of: team.id, in: match.league) {
+                        Text(standing.rank.ordinal).font(.z(.callout))
+                    }
                 }
             }
             if !isHome, !isCompact { CrestDisc(team: team, size: z(48)) }

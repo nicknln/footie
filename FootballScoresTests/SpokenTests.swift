@@ -18,6 +18,13 @@ struct SpokenTests {
         #expect(match(.disrupted(label: "Postponed")).spoken == "Fulham against Brighton & Hove Albion, Postponed")
     }
 
+    @Test func upcomingMatchesSayWhoIsAtHome() {
+        var final = match(.scheduled)
+        #expect(final.spoken.hasPrefix("Fulham at home against Brighton & Hove Albion"))
+        final.isNeutral = true
+        #expect(final.spoken.hasPrefix("Fulham against Brighton & Hove Albion"))
+    }
+
     @Test func clocksAreReadInFull() {
         #expect(Match.spokenClock("45'+2'") == "45 plus 2 minutes")
         #expect(Match.spokenClock("1'") == "1 minute")

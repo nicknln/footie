@@ -8,7 +8,7 @@ extension Match {
     var spoken: String {
         let score = "\(home.name) \(homeScore), \(away.name) \(awayScore)"
         return switch phase {
-        case .scheduled: "\(home.name) against \(away.name), \(statusText)"
+        case .scheduled: "\(home.name)\(isNeutral ? "" : " at home") against \(away.name), \(statusText)"
         case .live(let clock): "\(score), live, \(Self.spokenClock(clock))"
         case .finished(let label): "\(score), \(label == "FT" ? "full time" : label)"
         case .disrupted(let label): "\(home.name) against \(away.name), \(label)"

@@ -34,6 +34,14 @@ struct FeedTests {
         #expect(try ESPNScoreProvider.decode(data, league: .laLiga).first?.phase == expected)
     }
 
+    @Test(arguments: [("final", true), ("promotion-final", true), ("semifinals", false), ("2026-27-english-premier-league", false)])
+    func onlyFinalsAreOnNeutralGround(stage: String, isNeutral: Bool) throws {
+        let plain = String(decoding: feed(state: "pre", name: "STATUS_SCHEDULED", detail: "Scheduled"), as: UTF8.self)
+        #expect(try ESPNScoreProvider.decode(Data(plain.utf8), league: .championsLeague).first?.isNeutral == false)
+        let staged = plain.replacingOccurrences(of: "\"id\":\"1\",", with: "\"id\":\"1\",\"season\":{\"slug\":\"\(stage)\"},")
+        #expect(try ESPNScoreProvider.decode(Data(staged.utf8), league: .championsLeague).first?.isNeutral == isNeutral)
+    }
+
     @Test func eventsWithMissingPlayers() throws {
         let details = """
         [{"clock":{"displayValue":"9'"},"team":{"id":"10"},"scoringPlay":true,"ownGoal":true,

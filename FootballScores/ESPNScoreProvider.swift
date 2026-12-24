@@ -201,7 +201,11 @@ private struct Scoreboard: Decodable {
         let id: String
         let date: String
         let status: Status
+        let season: Season?
         let competitions: [Competition]
+
+        /// The stage of a competition, such as "final". For a league it's the season's name.
+        struct Season: Decodable { let slug: String? }
     }
 
     struct Status: Decodable {
@@ -270,7 +274,9 @@ private extension Scoreboard.Event {
             home: home.team.model, away: away.team.model,
             homeScore: Int(home.score ?? "") ?? 0, awayScore: Int(away.score ?? "") ?? 0,
             shootout: shootout, phase: status.phase, venue: game.venue?.fullName,
-            events: (game.details ?? []).enumerated().compactMap { $1.event(id: $0) }
+            events: (game.details ?? []).enumerated().compactMap { $1.event(id: $0) },
+            // The feed leaves out whether a ground is neutral, but the finals of these competitions always are.
+            isNeutral: ["final", "promotion-final"].contains(season?.slug ?? "")
         )
     }
 }

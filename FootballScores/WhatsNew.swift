@@ -10,6 +10,10 @@ struct Release: Identifiable, Equatable {
     var id: String { version }
 
     static let all = [
+        Release(version: "1.7", changes: [
+            Change(symbol: "house.fill", title: "Home or away",
+                   text: "Matches show whether your team is at home or away. Open any match to see both sides."),
+        ]),
         Release(version: "1.6", changes: [
             Change(symbol: "calendar", title: "Clearer match details",
                    text: "Open a match to see its date, ground and competition badge at a glance."),

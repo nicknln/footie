@@ -60,6 +60,8 @@ struct Match: Hashable, Identifiable, Sendable {
     let phase: Phase
     let venue: String?
     let events: [MatchEvent]
+    /// A final on neither team's ground, where "home" and "away" mean nothing.
+    var isNeutral = false
 
     var isLive: Bool {
         if case .live = phase { true } else { false }

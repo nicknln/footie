@@ -106,12 +106,16 @@ struct TimelineRow: View {
     }
 
     private func name(_ team: Team, alignment: Alignment) -> some View {
-        HStack(spacing: z(5)) {
+        let title = HStack(spacing: z(5)) {
             if store.isFollowing(team) {
                 Image(systemName: "star.fill").font(.z(.caption2)).foregroundStyle(Palette.star)
                     .accessibilityLabel("Following")
             }
             Text(team.shortName).fontWeight(.medium).lineLimit(1)
+        }
+        return VStack(alignment: alignment.horizontal, spacing: z(1)) {
+            title
+            SideLabel(team: team, match: match, showsBoth: store.isOpen(match))
         }
         .frame(maxWidth: .infinity, alignment: alignment)
     }

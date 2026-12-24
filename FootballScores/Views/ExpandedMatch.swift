@@ -74,6 +74,8 @@ private struct ExpandedMatch: View {
             }
         }
         .scrollBounceBehavior(.basedOnSize)
+        // A scroll bar that always shows would keep the header from reaching the edge.
+        .scrollIndicators(.never)
         .overlay(alignment: .topTrailing) {
             Button("Close", systemImage: "xmark", action: close)
                 .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
@@ -123,6 +125,7 @@ private struct ExpandedMatch: View {
                 Text(team.shortName).font(.z(.title2)).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.6)
                 if store.isFollowing(team) { Image(systemName: "star.fill").font(.z(.callout)).foregroundStyle(.yellow) }
             }
+            SideLabel(team: team, match: match, showsBoth: true).padding(.top, z(-5))
         }
         .padding(.horizontal, z(8)).frame(maxWidth: .infinity)
     }
