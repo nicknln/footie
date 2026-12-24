@@ -21,7 +21,8 @@ func info(of app: URL) -> [String: Any] {
 
 /// Downloads the latest version into a folder, checks it, and returns the app.
 func prepare(in work: URL) async throws -> URL {
-    guard let latest = try? await UpdateSource.latest() else { throw Problem("GitHub couldn't be reached. Check your connection, then try again.") }
+    let latest: PublishedVersion
+    do { latest = try await UpdateSource.latest() } catch { throw Problem(UpdateSource.explain(error)) }
     guard let current = info(of: app)["CFBundleShortVersionString"] as? String, PublishedVersion.isNewer(latest.version, than: current) else {
         throw Problem("You already have the latest version.")
     }

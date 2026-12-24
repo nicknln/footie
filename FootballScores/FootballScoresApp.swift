@@ -23,7 +23,10 @@ struct FootballScoresApp: App {
             if !store.followedTeams.isEmpty, !store.isWelcoming, notifier.asksAtLaunch { notifier.requestPermission() }
             store.startPolling()
             // Not over the welcome or What's New, which use the same window.
-            if !sample, !store.isWelcoming, !store.isShowingNews { Task { await store.updates.checkQuietly() } }
+            if !sample {
+                let showsAlert = !store.isWelcoming && !store.isShowingNews && UserDefaults.standard.bool(forKey: "hidesSidebar")
+                Task { await store.updates.keepChecking(showsAlert: showsAlert) }
+            }
         }
     }
 

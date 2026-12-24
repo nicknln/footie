@@ -10,6 +10,12 @@ struct Release: Identifiable, Equatable {
     var id: String { version }
 
     static let all = [
+        Release(version: "1.5", changes: [
+            Change(symbol: "sparkles.rectangle.stack", title: "Updates in the sidebar",
+                   text: "New versions appear above Settings, with what's new and a button to update."),
+            Change(symbol: "clock.arrow.circlepath", title: "More dependable checks",
+                   text: "Football Scores looks for updates once a day while it's open, and no longer runs into GitHub's hourly limit."),
+        ]),
         Release(version: "1.4", changes: [
             Change(symbol: "arrow.down.circle", title: "Updates in one click",
                    text: "New versions now download, install and reopen by themselves, without leaving the app."),

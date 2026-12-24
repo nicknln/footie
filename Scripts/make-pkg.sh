@@ -1,5 +1,6 @@
 #!/bin/zsh
 # Builds Football Scores for Apple silicon and Intel, and wraps it in an unsigned installer.
+# Also writes latest.json, which tells the app about the version. Attach both files to the release.
 # Run from the project folder: Scripts/make-pkg.sh
 set -euo pipefail
 cd "${0:A:h}/.."
@@ -17,3 +18,10 @@ pkgbuild --analyze --root "$work/root" "$work/components.plist" > /dev/null
 plutil -replace 0.BundleIsRelocatable -bool NO "$work/components.plist"
 pkgbuild --root "$work/root" --component-plist "$work/components.plist" --scripts Scripts/pkg --identifier local.FootballScores \
   --version "$version" --install-location /Applications "$out/Football-Scores-$version.pkg"
+
+# What's new is the first change listed for this version in WhatsNew.swift.
+summary=$(awk -v v="version: \"$version\"" 'index($0, v) { found = 1 } found && /text: "/ { sub(/.*text: "/, ""); sub(/"\).*/, ""); print; exit }' FootballScores/WhatsNew.swift)
+[ -n "$summary" ] || { echo "Add version $version to WhatsNew.swift"; exit 1; }
+jq -n --arg version "$version" --arg summary "$summary" \
+  --arg package "https://github.com/nicknln/footie/releases/download/v$version/Football-Scores-$version.pkg" \
+  --arg sha256 "$(shasum -a 256 "$out/Football-Scores-$version.pkg" | cut -d ' ' -f 1)" '$ARGS.named' > "$out/latest.json"

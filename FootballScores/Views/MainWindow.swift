@@ -139,6 +139,38 @@ private extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
 
+/// Offers a newer version above Settings, with what's new in it.
+private struct UpdateCard: View {
+    let updates: UpdateChecker
+
+    var body: some View {
+        if let new = updates.card {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 0) {
+                    Text("Version \(new.version) is ready").fontWeight(.semibold)
+                    Spacer(minLength: 4)
+                    Button { updates.closeCard() } label: {
+                        Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(Palette.secondaryText)
+                            .frame(width: 24, height: 24).contentShape(.rect)
+                    }
+                    .buttonStyle(.plain).help("Hide Until Next Time").accessibilityLabel("Hide Update")
+                    .padding(.trailing, -6)
+                }
+                Text("You have \(Release.current). \(new.summary ?? "")")
+                    .font(.callout).foregroundStyle(Palette.secondaryText).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                Button("Update Now") { Task { await updates.install(new.version) } }
+                    .buttonStyle(.borderedProminent).controlSize(.small).padding(.top, 5)
+                    .help("Download version \(new.version), then reopen the app")
+            }
+            .padding(EdgeInsets(top: 6, leading: 12, bottom: 12, trailing: 10))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.card, in: .rect(cornerRadius: 10))
+            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.primary.opacity(0.1)) }
+            .accessibilityElement(children: .contain)
+        }
+    }
+}
+
 /// Opens Settings from the bottom of the sidebar, always in view however long the list is.
 private struct SettingsButton: View {
     @State private var isHovering = false
@@ -202,7 +234,13 @@ private struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .safeAreaInset(edge: .bottom, spacing: 0) { SettingsButton().padding(10) }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 6) {
+                UpdateCard(updates: store.updates)
+                SettingsButton()
+            }
+            .padding(10)
+        }
     }
 
     /// Nothing is selected on the page of a team that isn't listed, so every row still leads somewhere.
