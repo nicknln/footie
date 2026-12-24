@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Looks for a newer version on GitHub when asked. It opens the download page rather than installing
+/// Looks for a newer version on GitHub, at launch and when asked. It opens the download page rather than installing
 /// anything, because a sandboxed app can't replace itself.
 @MainActor
 @Observable
@@ -42,6 +42,13 @@ final class UpdateChecker {
         defer { isChecking = false }
         guard let data = try? await load(), let version = Self.version(in: data) else { return result = .failed }
         result = Release.isNewer(version, than: current) ? .available(version) : .upToDate
+    }
+
+    /// The check at launch, which says nothing unless there's a newer version.
+    func checkQuietly(current: String = Release.current) async {
+        guard let data = try? await load(), let version = Self.version(in: data), Release.isNewer(version, than: current) else { return }
+        // The user may have asked in the meantime, and gets that answer instead.
+        if result == nil, !isChecking { result = .available(version) }
     }
 
     /// The newest version, from a tag such as "v1.2".

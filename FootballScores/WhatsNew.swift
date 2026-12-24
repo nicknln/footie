@@ -10,6 +10,10 @@ struct Release: Identifiable, Equatable {
     var id: String { version }
 
     static let all = [
+        Release(version: "1.3", changes: [
+            Change(symbol: "arrow.down.circle", title: "Updates find you",
+                   text: "Football Scores looks for a new version each time it opens, and only tells you if there is one."),
+        ]),
         Release(version: "1.2", changes: [
             Change(symbol: "moon", title: "Dark mode in one click",
                    text: "Click the moon at the top right, or press ⇧⌘D, to switch between light and dark."),

@@ -9,7 +9,7 @@ A native macOS app for live football scores, fixtures and tables from the Premie
 
 It needs macOS 26 or later. Match recaps and some answers use Apple Intelligence, and the app writes simpler ones itself when that's off.
 
-To update, choose **Football Scores > Check for Updates…**.
+The app looks for a new version each time it opens. To check yourself, choose **Football Scores > Check for Updates…**.
 
 ## Build
 

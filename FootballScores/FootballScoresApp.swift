@@ -22,6 +22,8 @@ struct FootballScoresApp: App {
             notifier.activate()
             if !store.followedTeams.isEmpty, !store.isWelcoming, notifier.asksAtLaunch { notifier.requestPermission() }
             store.startPolling()
+            // Not over the welcome or What's New, which use the same window.
+            if !sample, !store.isWelcoming, !store.isShowingNews { Task { await store.updates.checkQuietly() } }
         }
     }
 
