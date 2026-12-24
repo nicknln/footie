@@ -1,0 +1,5 @@
+#!/bin/sh
+# Gives the app to the person installing it, so that later updates don't need a password.
+owner=$(stat -f %Su /dev/console)
+[ "$owner" = root ] || chown -R "$owner" "/Applications/Football Scores.app"
+exit 0

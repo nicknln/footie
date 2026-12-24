@@ -142,7 +142,7 @@ private struct UpdateMenuItem: View {
             openWindow(id: "main")
             Task { await store.updates.check() }
         }
-        .disabled(store.updates.isChecking || store.isWelcoming)
+        .disabled(store.updates.isChecking || store.updates.installing != nil || store.isWelcoming)
     }
 }
 

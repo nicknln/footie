@@ -1,69 +1,105 @@
-import Foundation
+import AppKit
 import Observation
+import XPC
 
-/// Looks for a newer version on GitHub, at launch and when asked. It opens the download page rather than installing
-/// anything, because a sandboxed app can't replace itself.
+/// Looks for a newer version at launch and when asked, and has the updater install it.
 @MainActor
 @Observable
 final class UpdateChecker {
     enum Result: Equatable {
-        case upToDate, available(String), failed
+        case upToDate, available(String), checkFailed, installFailed(String)
 
         var title: String {
             switch self {
             case .upToDate: "You're up to date"
             case .available(let version): "Football Scores \(version) is available"
-            case .failed: "Couldn't check for updates"
+            case .checkFailed: "Couldn't check for updates"
+            case .installFailed: "Couldn't update Football Scores"
             }
         }
 
         var message: String {
             switch self {
             case .upToDate: "Football Scores \(Release.current) is the latest version."
-            case .available: "You have \(Release.current). Download the new version, then open it to install."
-            case .failed: "The download page couldn't be reached. Check your connection, or try again later."
+            case .available: "You have \(Release.current). Updating takes a few seconds, then the app reopens by itself."
+            case .checkFailed: "GitHub couldn't be reached. Check your connection, or try again later."
+            case .installFailed(let problem): problem
             }
         }
     }
 
-    nonisolated static let downloads = URL(string: "https://github.com/nicknln/footie/releases/latest")!
-    private nonisolated static let feed = URL(string: "https://api.github.com/repos/nicknln/footie/releases/latest")!
-
     private(set) var isChecking = false
+    /// The version being installed.
+    private(set) var installing: String?
+    /// True for the last moment, when it's too late to cancel.
+    private(set) var isFinishing = false
     /// The answer to show, until it's dismissed.
     var result: Result?
-    @ObservationIgnored private let load: @Sendable () async throws -> Data
+    @ObservationIgnored private let latest: @Sendable () async throws -> PublishedVersion
+    @ObservationIgnored private var session: XPCSession?
 
-    init(load: @escaping @Sendable () async throws -> Data = UpdateChecker.latest) { self.load = load }
+    init(latest: @escaping @Sendable () async throws -> PublishedVersion = UpdateSource.latest) { self.latest = latest }
 
     func check(current: String = Release.current) async {
-        guard !isChecking else { return }
+        guard !isChecking, installing == nil else { return }
         isChecking = true
         defer { isChecking = false }
-        guard let data = try? await load(), let version = Self.version(in: data) else { return result = .failed }
-        result = Release.isNewer(version, than: current) ? .available(version) : .upToDate
+        guard let version = try? await latest().version else { return result = .checkFailed }
+        result = PublishedVersion.isNewer(version, than: current) ? .available(version) : .upToDate
     }
 
     /// The check at launch, which says nothing unless there's a newer version.
     func checkQuietly(current: String = Release.current) async {
-        guard let data = try? await load(), let version = Self.version(in: data), Release.isNewer(version, than: current) else { return }
+        guard let version = try? await latest().version, PublishedVersion.isNewer(version, than: current) else { return }
         // The user may have asked in the meantime, and gets that answer instead.
-        if result == nil, !isChecking { result = .available(version) }
+        if result == nil, !isChecking, installing == nil { result = .available(version) }
     }
 
-    /// The newest version, from a tag such as "v1.2".
-    nonisolated static func version(in data: Data) -> String? {
-        struct Latest: Decodable { let tag_name: String }
-        guard let tag = try? JSONDecoder().decode(Latest.self, from: data).tag_name else { return nil }
-        let version = tag.trimmingPrefix("v")
-        return version.first?.isNumber == true ? String(version) : nil
+    /// Downloads and installs the latest version, which then opens in place of this one.
+    func install(_ version: String) async {
+        guard installing == nil else { return }
+        installing = version
+        isFinishing = false
+        do {
+            let session = try XPCSession(xpcService: UpdateSource.service)
+            self.session = session
+            defer {
+                session.cancel(reason: "Finished")
+                if self.session === session { self.session = nil }
+            }
+            let prepared = try await Self.send(.prepare, to: session)
+            // Cancelled, and perhaps started again since.
+            guard self.session === session else { return }
+            if let problem = prepared.problem { return fail(problem) }
+            isFinishing = true
+            if let problem = try await Self.send(.finish, to: session).problem { return fail(problem) }
+        } catch {
+            if installing != nil { fail("The updater stopped unexpectedly. Try again.") }
+            return
+        }
+        // The new version is open. Without this, macOS keeps the app running while the progress shows.
+        for window in NSApp.windows { window.preventsApplicationTerminationWhenModal = false }
+        NSApp.terminate(nil)
     }
 
-    private nonisolated static func latest() async throws -> Data {
-        var request = URLRequest(url: feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        return data
+    func cancelInstall() {
+        guard !isFinishing else { return }
+        installing = nil
+        let old = session
+        session = nil
+        old?.cancel(reason: "Cancelled")
+    }
+
+    private func fail(_ problem: String) {
+        installing = nil
+        result = .installFailed(problem)
+    }
+
+    private nonisolated static func send(_ request: InstallRequest, to session: XPCSession) async throws -> InstallReply {
+        try await withCheckedThrowingContinuation { continuation in
+            do {
+                try session.send(request) { (answer: Swift.Result<InstallReply, any Error>) in continuation.resume(with: answer) }
+            } catch { continuation.resume(throwing: error) }
+        }
     }
 }

@@ -10,6 +10,10 @@ struct Release: Identifiable, Equatable {
     var id: String { version }
 
     static let all = [
+        Release(version: "1.4", changes: [
+            Change(symbol: "arrow.down.circle", title: "Updates in one click",
+                   text: "New versions now download, install and reopen by themselves, without leaving the app."),
+        ]),
         Release(version: "1.3", changes: [
             Change(symbol: "arrow.down.circle", title: "Updates find you",
                    text: "Football Scores looks for a new version each time it opens, and only tells you if there is one."),
@@ -37,11 +41,6 @@ struct Release: Identifiable, Equatable {
 
     /// Versions the user hasn't read about, up to the one running. Nothing was recorded before 1.1.
     static func unread(since seen: String?, current: String = current, in releases: [Release] = all) -> [Release] {
-        releases.filter { isNewer($0.version, than: seen ?? "1.0") && !isNewer($0.version, than: current) }
-    }
-
-    /// Compares numbers, so 1.10 is newer than 1.9.
-    static func isNewer(_ version: String, than other: String) -> Bool {
-        version.compare(other, options: .numeric) == .orderedDescending
+        releases.filter { PublishedVersion.isNewer($0.version, than: seen ?? "1.0") && !PublishedVersion.isNewer($0.version, than: current) }
     }
 }

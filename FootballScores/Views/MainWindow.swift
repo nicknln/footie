@@ -269,19 +269,29 @@ private struct AppearanceButton: View {
     }
 }
 
-/// Says what a check for updates found.
+/// Says what a check for updates found, and shows an update being installed.
 private struct UpdateAlert: ViewModifier {
-    @Environment(\.openURL) private var openURL
     @Bindable var updates: UpdateChecker
 
     func body(content: Content) -> some View {
-        content.alert(updates.result?.title ?? "", isPresented: Binding { updates.result != nil } set: { if !$0 { updates.result = nil } }, presenting: updates.result) { result in
-            if case .available = result {
-                Button("Download") { openURL(UpdateChecker.downloads) }
-                Button("Not Now", role: .cancel) {}
-            } else {
-                Button("OK") {}
+        content
+            .alert(updates.result?.title ?? "", isPresented: Binding { updates.result != nil } set: { if !$0 { updates.result = nil } }, presenting: updates.result) { result in
+                if case .available(let version) = result {
+                    Button("Update Now") { Task { await updates.install(version) } }
+                    Button("Not Now", role: .cancel) {}
+                } else {
+                    Button("OK") {}
+                }
+            } message: { Text($0.message) }
+            .sheet(isPresented: .constant(updates.installing != nil)) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Updating to Football Scores \(updates.installing ?? "")…").font(.headline)
+                    ProgressView().progressViewStyle(.linear).accessibilityLabel("Updating")
+                    Text("The app reopens by itself when it's done.").foregroundStyle(Palette.secondaryText)
+                    Button("Cancel", role: .cancel) { updates.cancelInstall() }.disabled(updates.isFinishing)
+                        .keyboardShortcut(.cancelAction).frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                .padding(20).frame(width: 380).interactiveDismissDisabled()
             }
-        } message: { Text($0.message) }
     }
 }

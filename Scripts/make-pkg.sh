@@ -15,5 +15,5 @@ version=$(defaults read "$work/root/Football Scores.app/Contents/Info" CFBundleS
 # Always install in Applications, even if another copy of the app is somewhere else.
 pkgbuild --analyze --root "$work/root" "$work/components.plist" > /dev/null
 plutil -replace 0.BundleIsRelocatable -bool NO "$work/components.plist"
-pkgbuild --root "$work/root" --component-plist "$work/components.plist" --identifier local.FootballScores \
+pkgbuild --root "$work/root" --component-plist "$work/components.plist" --scripts Scripts/pkg --identifier local.FootballScores \
   --version "$version" --install-location /Applications "$out/Football-Scores-$version.pkg"

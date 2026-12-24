@@ -117,7 +117,7 @@ extension ScoreStore {
             await loadSquads(of: league)
             let near = (squads[league] ?? []).compactMap { player in Player.distance(from: name, to: player.name).map { (player, $0) } }
             guard let best = near.map(\.1).min() else { continue }
-            let closest = near.filter { $0.1 == best }.map(\.0)
+            let closest = near.filter { $0.1 == best }.map(\.0).sorted { $0.name < $1.name }
             // A guess has to be the only one.
             if best == 0 || closest.count == 1 { return closest }
         }
