@@ -78,6 +78,7 @@ struct MainWindow: View {
             Toggle("Hide Scores", systemImage: "eye.slash", isOn: $store.hidesScores)
                 .help(store.hidesScores ? "Show Scores" : "Hide Scores")
         }
+        ToolbarItem { AppearanceButton() }
         ToolbarItem {
             Button("Ask", systemImage: store.isAsking ? "bubble.fill" : "bubble") { store.startAsking() }.help("Ask (⌘F)")
         }
@@ -255,6 +256,16 @@ private struct Sidebar: View {
             .accessibilityInputLabels(["Unfollow \(team.shortName)"])
             .accessibilityLabel("Unfollow \(team.name)")
         }
+    }
+}
+
+/// Switches between light and dark. A view of its own, so a change redraws only this button.
+private struct AppearanceButton: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let title = scheme == .dark ? "Light Mode" : "Dark Mode"
+        Button(title, systemImage: scheme == .dark ? "sun.max" : "moon") { Appearance.toggle() }.help(title)
     }
 }
 

@@ -21,6 +21,14 @@ enum Appearance: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Switches to the opposite of what's on screen now, and remembers it.
+    @MainActor static func toggle() {
+        let isDark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let new = isDark ? Appearance.light : .dark
+        UserDefaults.standard.set(new.rawValue, forKey: key)
+        new.apply()
+    }
+
     @MainActor func apply() {
         NSApp.appearance = switch self {
         case .system: nil

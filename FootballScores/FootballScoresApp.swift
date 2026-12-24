@@ -35,6 +35,8 @@ struct FootballScoresApp: App {
                 SidebarMenuItem()
                 FollowingMenuItem(store: store)
                 HideScoresMenuItem(store: store)
+                Button("Switch Light or Dark", systemImage: "circle.lefthalf.filled") { Appearance.toggle() }
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
                 Divider()
                 ZoomMenuItems()
                 Divider()
