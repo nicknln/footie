@@ -168,23 +168,26 @@ struct MatchDetails: View {
         VStack(spacing: z(12)) {
             Divider()
             HStack(alignment: .top, spacing: z(8)) {
-                fact("Kick-off", match.kickoff.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()), "clock")
-                fact("Ground", match.venue ?? "To be confirmed", "sportscourt")
-                fact("Competition", match.league.name, "trophy")
+                fact("Kick-off", "\(match.kickoff.formatted(.dateTime.weekday(.wide))) at \(match.kickoff.formatted(date: .omitted, time: .shortened))",
+                     spoken: match.kickoff.formatted(.dateTime.weekday(.wide).day().month(.wide).hour().minute())) { DateTile(date: match.kickoff) }
+                fact("Ground", match.venue ?? "To be confirmed") { PitchTile() }
+                fact("Competition", match.league.name) { Crest(team: match.league.badge, size: z(34)) }
             }
             Divider()
         }
         .padding(.top, z(4))
     }
 
-    private func fact(_ title: String, _ value: String, _ icon: String) -> some View {
+    private func fact(_ title: String, _ value: String, spoken: String? = nil, @ViewBuilder icon: () -> some View) -> some View {
         VStack(spacing: z(3)) {
-            Image(systemName: icon).font(.z(.title3)).foregroundStyle(Palette.secondaryText).accessibilityHidden(true)
+            // The same height for each, so the text below lines up.
+            icon().frame(height: z(36)).padding(.bottom, z(2)).accessibilityHidden(true)
             Text(title).font(.z(.callout)).foregroundStyle(Palette.secondaryText)
             Text(value).fontWeight(.medium).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(spoken ?? value)")
     }
 
     private var emptyText: String {
