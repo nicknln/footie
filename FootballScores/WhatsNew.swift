@@ -1,0 +1,39 @@
+import Foundation
+
+/// What changed in one version of the app. Add one at the top for each version worth telling people about.
+struct Release: Identifiable, Equatable {
+    struct Change: Equatable {
+        let symbol: String, title: String, text: String
+    }
+    let version: String
+    let changes: [Change]
+    var id: String { version }
+
+    static let all = [
+        Release(version: "1.1", changes: [
+            Change(symbol: "mic", title: "Ask out loud",
+                   text: "Press ⇧⌘F and say your question. Press Return to send it straight away."),
+            Change(symbol: "number", title: "Smarter answers",
+                   text: "Ask how many points apart two teams are, who's third, or which club a player is at."),
+            Change(symbol: "star", title: "Following feels better",
+                   text: "Teams come and go at once, with a burst of their colours when you follow them."),
+            Change(symbol: "arrow.down.circle", title: "Check for updates",
+                   text: "Choose Football Scores > Check for Updates to see if there's a newer version."),
+            Change(symbol: "arrow.counterclockwise", title: "Start afresh",
+                   text: "Choose Help > Reset Football Scores to clear your settings and see the welcome again."),
+        ]),
+    ]
+
+    /// The version of the app that's running.
+    static var current: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0" }
+
+    /// Versions the user hasn't read about, up to the one running. Nothing was recorded before 1.1.
+    static func unread(since seen: String?, current: String = current, in releases: [Release] = all) -> [Release] {
+        releases.filter { isNewer($0.version, than: seen ?? "1.0") && !isNewer($0.version, than: current) }
+    }
+
+    /// Compares numbers, so 1.10 is newer than 1.9.
+    static func isNewer(_ version: String, than other: String) -> Bool {
+        version.compare(other, options: .numeric) == .orderedDescending
+    }
+}

@@ -1,0 +1,61 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "srgb:0.18000,0.72000,0.36000,1.00000",
+      "srgb:0.03000,0.42000,0.22000,1.00000"
+    ]
+  },
+  "groups": [
+    {
+      "name": "Ball",
+      "layers": [
+        {
+          "image-name": "panels.svg",
+          "name": "panels",
+          "glass": false
+        },
+        {
+          "image-name": "ball.svg",
+          "name": "ball",
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.6
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Pitch",
+      "layers": [
+        {
+          "image-name": "lines.svg",
+          "name": "lines",
+          "glass": false
+        },
+        {
+          "image-name": "stripes.svg",
+          "name": "stripes",
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}
