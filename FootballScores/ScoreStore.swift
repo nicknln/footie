@@ -306,7 +306,15 @@ final class ScoreStore {
         }
     }
     static let menuBarTimes = [5, 10, 30, 60, 120, 300]
-    static let menuBarGoalSeconds = 20
+    /// The goal or full time being shown now, ahead of the usual turns.
+    private var menuBarNews: MatchAlert?
+    @ObservationIgnored private var menuBarQueue: [MatchAlert] = []
+    @ObservationIgnored var menuBarNewsSeconds = 20.0
+    /// False for the moments when a flashing "GOAL!" is blank.
+    private(set) var isGoalLit = true
+    @ObservationIgnored private var flashing: Task<Void, Never>?
+    @ObservationIgnored var flashesGoals = { !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    var isMenuBarGoal: Bool { menuBarNews?.kind == .goal && menuBarNews?.match.id == menuBarMatch?.id }
 
     func showNextInMenuBar() {
         let all = menuBarMatches
@@ -315,7 +323,8 @@ final class ScoreStore {
     }
 
     /// Runs only while there are matches to take turns, so nothing wakes the Mac the rest of the time.
-    private func keepMenuBarTurning(first: Int? = nil) {
+    private func keepMenuBarTurning() {
+        guard menuBarNews == nil else { return }
         guard menuBarMatches.count > 1 else {
             menuBarTurns?.cancel()
             menuBarTurns = nil
@@ -323,22 +332,49 @@ final class ScoreStore {
         }
         guard menuBarTurns == nil else { return }
         menuBarTurns = Task { [weak self] in
-            var wait = first
-            while let seconds = wait ?? self?.menuBarSeconds,
-                  (try? await Task.sleep(for: .seconds(seconds), tolerance: .seconds(1))) != nil {
+            while let seconds = self?.menuBarSeconds, (try? await Task.sleep(for: .seconds(seconds), tolerance: .seconds(1))) != nil {
                 self?.showNextInMenuBar()
-                wait = nil
             }
         }
     }
 
-    /// A goal or full time in any match taking turns shows at once, and stays at least 20 seconds.
+    /// A goal or full time in any match taking turns shows at once. Those that arrive together follow each other.
     private func showInMenuBar(_ news: MatchAlert) {
         guard news.kind == .fullTime || !news.scorers.isEmpty, menuBarMatches.contains(where: { $0.id == news.match.id }) else { return }
-        menuBarTurn = news.match.id
+        menuBarQueue.append(news)
+        guard menuBarNews == nil else { return }
         menuBarTurns?.cancel()
         menuBarTurns = nil
-        keepMenuBarTurning(first: max(Self.menuBarGoalSeconds, menuBarSeconds))
+        showNextNews()
+        Task { [weak self] in
+            while let seconds = self?.menuBarNewsSeconds, (try? await Task.sleep(for: .seconds(seconds))) != nil, self?.menuBarNews != nil {
+                self?.showNextNews()
+            }
+        }
+    }
+
+    private func showNextNews() {
+        // Its team may have been unfollowed while it waited.
+        let all = Set(menuBarMatches.map(\.id))
+        menuBarQueue.removeAll { !all.contains($0.match.id) }
+        menuBarNews = menuBarQueue.isEmpty ? nil : menuBarQueue.removeFirst()
+        if let menuBarNews { menuBarTurn = menuBarNews.match.id } else { keepMenuBarTurning() }
+        flashGoal()
+    }
+
+    /// Blinks once a second, well below the rate that can cause seizures, then stays lit.
+    private func flashGoal() {
+        flashing?.cancel()
+        isGoalLit = true
+        guard menuBarNews?.kind == .goal, flashesGoals() else { return }
+        flashing = Task { [weak self] in
+            for _ in 0..<6 {
+                for isLit in [false, true] {
+                    guard (try? await Task.sleep(for: .seconds(isLit ? 0.4 : 0.6))) != nil else { return }
+                    self?.isGoalLit = isLit
+                }
+            }
+        }
     }
 
     // MARK: Goals

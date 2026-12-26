@@ -10,6 +10,10 @@ struct Release: Identifiable, Equatable {
     var id: String { version }
 
     static let all = [
+        Release(version: "2.2", changes: [
+            Change(symbol: "soccerball", title: "GOAL! in the menu bar",
+                   text: "When someone scores, GOAL! flashes beside the new score. Goals that come together take turns."),
+        ]),
         Release(version: "2.1", changes: [
             Change(symbol: "flag.checkered", title: "Full-time results in the menu bar",
                    text: "A match shows as soon as it finishes, then its result keeps taking turns until the end of the day."),

@@ -45,16 +45,55 @@ struct MenuBarTests {
         let provider = ThreeMatches()
         let store = try await makeStore(provider, defaults: UserDefaults(suiteName: UUID().uuidString)!, following: ["A", "B", "C"])
         #expect(store.menuBarMatch?.id == "A")
+        store.menuBarNewsSeconds = 0.5
         await provider.score() // For the side that isn't followed, which matters just as much here.
         await store.refreshAll()
-        #expect(store.menuBarMatch?.id == "C")
+        let goal = try #require(store.menuBarMatch)
+        #expect(goal.id == "C" && store.isMenuBarGoal)
+        #expect(MenuBarScore.text(goal, isGoal: true) == "GOAL! C 0–1 C2")
+        #expect(MenuBarScore.text(goal, isHidden: true, isGoal: true) == "C v C2 9'")
+        try await Task.sleep(for: .seconds(1))
+        #expect(!store.isMenuBarGoal)
         store.showNextInMenuBar()
         #expect(store.menuBarMatch?.id == "A")
         await provider.finish()
         await store.refreshAll()
         // Live matches come first, and results stay.
         #expect(store.menuBarMatches.map(\.id) == ["A", "B", "C"])
-        #expect(store.menuBarMatch?.isFinished == true)
+        #expect(store.menuBarMatch?.isFinished == true && !store.isMenuBarGoal)
+        let first = store.menuBarMatch?.id
+        try await Task.sleep(for: .seconds(0.75)) // B and C finished together, so the other one follows.
+        #expect(store.menuBarMatch?.isFinished == true && store.menuBarMatch?.id != first)
+    }
+
+    @Test func goalFlashesThenStaysLit() async throws {
+        let provider = ThreeMatches()
+        let store = try await makeStore(provider, defaults: UserDefaults(suiteName: UUID().uuidString)!, following: ["C"])
+        store.flashesGoals = { true }
+        await provider.score()
+        await store.refreshAll()
+        var changes = 0, wasLit = store.isGoalLit
+        for _ in 0..<140 {
+            try await Task.sleep(for: .milliseconds(50))
+            if store.isGoalLit != wasLit { changes += 1; wasLit.toggle() }
+        }
+        #expect(changes == 12 && store.isGoalLit && store.isMenuBarGoal)
+        let match = try #require(store.menuBarMatch)
+        let lit = MenuBarScore.text(match, isGoal: true), dark = MenuBarScore.text(match, isGoal: true, isLit: false)
+        #expect(!dark.contains("GOAL") && dark.contains("C 0–1 C2"))
+        #expect(abs(MenuBarScore.width(lit) - MenuBarScore.width(dark)) < 1.5)
+    }
+
+    @Test func goalStaysLitWithReduceMotion() async throws {
+        let provider = ThreeMatches()
+        let store = try await makeStore(provider, defaults: UserDefaults(suiteName: UUID().uuidString)!, following: ["C"])
+        store.flashesGoals = { false }
+        await provider.score()
+        await store.refreshAll()
+        for _ in 0..<30 {
+            try await Task.sleep(for: .milliseconds(50))
+            #expect(store.isGoalLit && store.isMenuBarGoal)
+        }
     }
 
     @Test func oneMatchPrefersALiveOneThenTheLatestResult() async throws {
