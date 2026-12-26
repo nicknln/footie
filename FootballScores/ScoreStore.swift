@@ -306,15 +306,25 @@ final class ScoreStore {
         }
     }
     static let menuBarTimes = [5, 10, 30, 60, 120, 300]
-    /// The goal or full time being shown now, ahead of the usual turns.
-    private var menuBarNews: MatchAlert?
-    @ObservationIgnored private var menuBarQueue: [MatchAlert] = []
+    private struct MenuBarNews {
+        let match: Match.ID
+        /// The teams that just scored. Empty at half time and full time.
+        var scorers: [Team.ID] = []
+    }
+    /// The goal, half time or full time being shown now, ahead of the usual turns.
+    private var menuBarNews: MenuBarNews?
+    @ObservationIgnored private var menuBarQueue: [MenuBarNews] = []
+    @ObservationIgnored private var halfTimesShown: Set<Match.ID> = []
     @ObservationIgnored var menuBarNewsSeconds = 20.0
     /// False for the moments when a flashing "GOAL!" is blank.
     private(set) var isGoalLit = true
     @ObservationIgnored private var flashing: Task<Void, Never>?
     @ObservationIgnored var flashesGoals = { !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-    var isMenuBarGoal: Bool { menuBarNews?.kind == .goal && menuBarNews?.match.id == menuBarMatch?.id }
+    /// The goal being announced, if there is one. Its scorer can arrive a little later than the score.
+    var menuBarGoal: MenuBarScore.Goal? {
+        guard let news = menuBarNews, !news.scorers.isEmpty, let match = menuBarMatch, match.id == news.match else { return nil }
+        return MenuBarScore.Goal(match.latestGoal(for: news.scorers))
+    }
 
     func showNextInMenuBar() {
         let all = menuBarMatches
@@ -338,17 +348,25 @@ final class ScoreStore {
         }
     }
 
-    /// A goal or full time in any match taking turns shows at once. Those that arrive together follow each other.
-    private func showInMenuBar(_ news: MatchAlert) {
-        guard news.kind == .fullTime || !news.scorers.isEmpty, menuBarMatches.contains(where: { $0.id == news.match.id }) else { return }
+    /// News of any match taking turns shows at once. Items that arrive together follow each other.
+    private func showInMenuBar(_ news: MenuBarNews) {
+        guard menuBarMatches.contains(where: { $0.id == news.match }) else { return }
         menuBarQueue.append(news)
         guard menuBarNews == nil else { return }
         menuBarTurns?.cancel()
         menuBarTurns = nil
         showNextNews()
         Task { [weak self] in
-            while let seconds = self?.menuBarNewsSeconds, (try? await Task.sleep(for: .seconds(seconds))) != nil, self?.menuBarNews != nil {
-                self?.showNextNews()
+            var hasWaited = false
+            while let seconds = self?.menuBarNewsSeconds, (try? await Task.sleep(for: .seconds(seconds))) != nil,
+                  let self, self.menuBarNews != nil {
+                // Without a name yet, one more turn lets the next check bring it.
+                if !hasWaited, self.menuBarQueue.isEmpty, let goal = self.menuBarGoal, goal.scorer == nil {
+                    hasWaited = true
+                } else {
+                    hasWaited = false
+                    self.showNextNews()
+                }
             }
         }
     }
@@ -356,9 +374,9 @@ final class ScoreStore {
     private func showNextNews() {
         // Its team may have been unfollowed while it waited.
         let all = Set(menuBarMatches.map(\.id))
-        menuBarQueue.removeAll { !all.contains($0.match.id) }
+        menuBarQueue.removeAll { !all.contains($0.match) }
         menuBarNews = menuBarQueue.isEmpty ? nil : menuBarQueue.removeFirst()
-        if let menuBarNews { menuBarTurn = menuBarNews.match.id } else { keepMenuBarTurning() }
+        if let menuBarNews { menuBarTurn = menuBarNews.match } else { keepMenuBarTurning() }
         flashGoal()
     }
 
@@ -366,7 +384,7 @@ final class ScoreStore {
     private func flashGoal() {
         flashing?.cancel()
         isGoalLit = true
-        guard menuBarNews?.kind == .goal, flashesGoals() else { return }
+        guard menuBarNews?.scorers.isEmpty == false, flashesGoals() else { return }
         flashing = Task { [weak self] in
             for _ in 0..<6 {
                 for isLit in [false, true] {
@@ -786,11 +804,12 @@ final class ScoreStore {
         var goals = tracker
         for goal in goals.update(with: fresh, enabled: [.goal]) {
             celebrate(goal)
-            showInMenuBar(goal)
+            if !goal.scorers.isEmpty { showInMenuBar(MenuBarNews(match: goal.match.id, scorers: goal.scorers)) }
         }
+        for match in tracker.reachedHalfTime(fresh) where halfTimesShown.insert(match).inserted { showInMenuBar(MenuBarNews(match: match)) }
         // Checked apart from goals, because one that arrives with the final whistle is reported only as full time.
         var endings = tracker
-        endings.update(with: fresh, enabled: [.fullTime]).forEach(showInMenuBar)
+        endings.update(with: fresh, enabled: [.fullTime]).forEach { showInMenuBar(MenuBarNews(match: $0.match.id)) }
         for alert in tracker.update(with: fresh, enabled: enabledAlerts) where allowsAlerts && alert.match.involves(followedTeams) && !isMuted(alert.match) {
             onAlert?(alert)
         }

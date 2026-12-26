@@ -8,6 +8,9 @@ struct MenuBarTests {
     private actor ThreeMatches: ScoreProvider {
         private var goals = 0
         private var isOver = false
+        private var isHalfTime = false, isNamed = false
+        func reachHalfTime(_ isOn: Bool) { isHalfTime = isOn }
+        func nameScorers() { isNamed = true }
         func score() { goals += 1 }
         func finish() { isOver = true }
         func matches(in league: League, on day: Date) async throws -> [Match] {
@@ -15,8 +18,8 @@ struct MenuBarTests {
             guard league == .premierLeague else { return [] }
             return ["A", "B", "C"].map {
                 Match(id: $0, league: league, kickoff: .now.addingTimeInterval(-60), home: team($0), away: team($0 + "2"), homeScore: 0,
-                      awayScore: $0 == "C" ? goals : 0, shootout: nil, phase: isOver && $0 != "A" ? .finished(label: "FT") : .live(clock: "9'"),
-                      venue: nil, events: [])
+                      awayScore: $0 == "C" ? goals : 0, shootout: nil, phase: isOver && $0 != "A" ? .finished(label: "FT") : .live(clock: isHalfTime && $0 == "B" ? "HT" : "9'"),
+                      venue: nil, events: isNamed && $0 == "C" ? (0..<goals).map { MatchEvent(id: $0, kind: .penalty, minute: "\($0 + 8)'", player: "Raúl Jiménez", teamID: "C2") } : [])
             }
         }
         func matches(in league: League, monthOf date: Date) async throws -> [Match] { [] }
@@ -46,21 +49,22 @@ struct MenuBarTests {
         let store = try await makeStore(provider, defaults: UserDefaults(suiteName: UUID().uuidString)!, following: ["A", "B", "C"])
         #expect(store.menuBarMatch?.id == "A")
         store.menuBarNewsSeconds = 0.5
+        await provider.nameScorers()
         await provider.score() // For the side that isn't followed, which matters just as much here.
         await store.refreshAll()
         let goal = try #require(store.menuBarMatch)
-        #expect(goal.id == "C" && store.isMenuBarGoal)
-        #expect(MenuBarScore.text(goal, isGoal: true) == "GOAL! C 0–1 C2")
-        #expect(MenuBarScore.text(goal, isHidden: true, isGoal: true) == "C v C2 9'")
+        #expect(goal.id == "C" && (store.menuBarGoal != nil))
+        #expect(MenuBarScore.text(goal, goal: .init(nil)) == "GOAL! C 0–1 C2")
+        #expect(MenuBarScore.text(goal, isHidden: true, goal: .init(nil)) == "C v C2 9'")
         try await Task.sleep(for: .seconds(1))
-        #expect(!store.isMenuBarGoal)
+        #expect(store.menuBarGoal == nil)
         store.showNextInMenuBar()
         #expect(store.menuBarMatch?.id == "A")
         await provider.finish()
         await store.refreshAll()
         // Live matches come first, and results stay.
         #expect(store.menuBarMatches.map(\.id) == ["A", "B", "C"])
-        #expect(store.menuBarMatch?.isFinished == true && !store.isMenuBarGoal)
+        #expect(store.menuBarMatch?.isFinished == true && store.menuBarGoal == nil)
         let first = store.menuBarMatch?.id
         try await Task.sleep(for: .seconds(0.75)) // B and C finished together, so the other one follows.
         #expect(store.menuBarMatch?.isFinished == true && store.menuBarMatch?.id != first)
@@ -77,9 +81,9 @@ struct MenuBarTests {
             try await Task.sleep(for: .milliseconds(50))
             if store.isGoalLit != wasLit { changes += 1; wasLit.toggle() }
         }
-        #expect(changes == 12 && store.isGoalLit && store.isMenuBarGoal)
+        #expect(changes == 12 && store.isGoalLit && (store.menuBarGoal != nil))
         let match = try #require(store.menuBarMatch)
-        let lit = MenuBarScore.text(match, isGoal: true), dark = MenuBarScore.text(match, isGoal: true, isLit: false)
+        let lit = MenuBarScore.text(match, goal: .init(nil)), dark = MenuBarScore.text(match, goal: .init(nil), isLit: false)
         #expect(!dark.contains("GOAL") && dark.contains("C 0–1 C2"))
         #expect(abs(MenuBarScore.width(lit) - MenuBarScore.width(dark)) < 1.5)
     }
@@ -92,8 +96,51 @@ struct MenuBarTests {
         await store.refreshAll()
         for _ in 0..<30 {
             try await Task.sleep(for: .milliseconds(50))
-            #expect(store.isGoalLit && store.isMenuBarGoal)
+            #expect(store.isGoalLit && (store.menuBarGoal != nil))
         }
+    }
+
+    @Test func scorerIsNamedEvenIfTheNameComesLate() async throws {
+        let provider = ThreeMatches()
+        let store = try await makeStore(provider, defaults: UserDefaults(suiteName: UUID().uuidString)!, following: ["C"])
+        await provider.score()
+        await store.refreshAll()
+        let match = try #require(store.menuBarMatch)
+        #expect(MenuBarScore.text(match, goal: store.menuBarGoal) == "GOAL! C 0–1 C2")
+        await provider.nameScorers()
+        await store.refreshAll()
+        let named = try #require(store.menuBarMatch)
+        #expect(MenuBarScore.text(named, goal: store.menuBarGoal) == "PENALTY! C 0–1 C2 Jiménez 8'")
+    }
+
+    @Test func namesStayShort() {
+        func goal(_ player: String?, _ kind: MatchEvent.Kind = .goal) -> String? {
+            MenuBarScore.Goal(MatchEvent(id: 0, kind: kind, minute: "45'+1'", player: player, teamID: "1")).scorer
+        }
+        #expect(goal("Casemiro") == "Casemiro 45'+1'")
+        #expect(goal("Virgil van Dijk") == "van Dijk 45'+1'")
+        #expect(goal("Ilia Gruev", .ownGoal) == "Gruev (og) 45'+1'")
+        #expect(goal("Trent Alexander-Arnold") == "Alexander-Arn… 45'+1'")
+        #expect(goal(nil) == nil)
+    }
+
+    @Test func halfTimeShowsAtOnceButOnlyOnce() async throws {
+        let provider = ThreeMatches()
+        let store = try await makeStore(provider, defaults: UserDefaults(suiteName: UUID().uuidString)!, following: ["A", "B", "C"])
+        store.menuBarNewsSeconds = 0.3
+        #expect(store.menuBarMatch?.id == "A")
+        await provider.reachHalfTime(true)
+        await store.refreshAll()
+        #expect(store.menuBarMatch?.id == "B" && store.menuBarGoal == nil)
+        try await Task.sleep(for: .seconds(0.6))
+        store.showNextInMenuBar()
+        #expect(store.menuBarMatch?.id == "C")
+        // The feed can go back to the first half for a moment.
+        for isOn in [false, true] {
+            await provider.reachHalfTime(isOn)
+            await store.refreshAll()
+        }
+        #expect(store.menuBarMatch?.id == "C")
     }
 
     @Test func oneMatchPrefersALiveOneThenTheLatestResult() async throws {

@@ -181,8 +181,8 @@ private struct MenuBarLabel: View {
     var body: some View {
         Group {
             if let match = store.menuBarMatch {
-                Text(MenuBarScore.padded(match, among: store.menuBarMatches, isGoal: store.isMenuBarGoal, isLit: store.isGoalLit, hides: store.hides))
-                    .accessibilityLabel((store.isMenuBarGoal && !store.hides(match) ? "Goal! " : "") + store.spoken(match))
+                Text(MenuBarScore.padded(match, among: store.menuBarMatches, goal: store.menuBarGoal, isLit: store.isGoalLit, hides: store.hides))
+                    .accessibilityLabel((store.hides(match) ? "" : store.menuBarGoal?.spoken ?? "") + store.spoken(match))
             } else {
                 Image(systemName: "soccerball")
                     .accessibilityLabel("Football Scores")

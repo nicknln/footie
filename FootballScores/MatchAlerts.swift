@@ -35,6 +35,14 @@ struct AlertTracker {
         matches.flatMap { update(with: $0, enabled: enabled, now: now) }
     }
 
+    /// The matches that were being played in the last update and are now at half time.
+    func reachedHalfTime(_ matches: [Match]) -> [Match.ID] {
+        matches.filter { new in
+            guard let old = baseline[new.id] else { return false }
+            return new.isHalfTime && old.isLive && !old.isHalfTime
+        }.map(\.id)
+    }
+
     private mutating func update(with new: Match, enabled: Set<AlertKind>, now: Date) -> [MatchAlert] {
         guard let old = baseline[new.id] else {
             baseline[new.id] = new

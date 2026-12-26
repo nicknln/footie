@@ -118,6 +118,8 @@ extension League {
 }
 
 extension Match {
+    var isHalfTime: Bool { phase == .live(clock: "HT") }
+
     var isFinished: Bool {
         if case .finished = phase { true } else { false }
     }

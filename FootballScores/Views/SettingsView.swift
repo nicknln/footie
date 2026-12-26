@@ -42,7 +42,7 @@ struct SettingsView: View {
             } footer: {
                 Text(store.menuBarChoice == .one
                     ? "Your teams' live match, or their latest result today."
-                    : "Live scores and today's results. A goal or full time shows straight away.")
+                    : "Live scores and today's results. Goals, half-time and full time show straight away.")
                     .foregroundStyle(.secondary)
             }
             // On only if macOS allows them too, so the switch never says one thing while the Mac does another.
