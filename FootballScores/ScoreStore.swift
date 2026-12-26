@@ -95,6 +95,8 @@ final class ScoreStore {
     /// A match opened from elsewhere in the app, which the timeline shows even if its league is hidden.
     private var revealedMatch: Match.ID?
     private(set) var enabledAlerts: Set<AlertKind>
+    /// Turns every notification off without forgetting which kinds were chosen.
+    private(set) var allowsAlerts: Bool { didSet { defaults.set(allowsAlerts, forKey: Self.allowsAlertsKey) } }
     /// Matches whose notifications are turned off, with their kick-offs so old ones can be forgotten.
     private var mutedMatches: [Match.ID: Date]
     private(set) var lastUpdated: Date?
@@ -158,7 +160,10 @@ final class ScoreStore {
     private static let leaguesKey = "leagues"
     private static let welcomedKey = "welcomed"
     private static let hidesScoresKey = "hidesScores"
+    private static let menuBarChoiceKey = "menuBarChoice"
+    /// What 1.8 saved: whether to cycle, or show one match.
     private static let cyclesMenuBarKey = "cyclesMenuBar"
+    private static let allowsAlertsKey = "allowsAlerts"
     private static let seenVersionKey = "seenVersion"
 
     init(provider: any ScoreProvider, isSample: Bool = false, defaults: UserDefaults = .standard) {
@@ -177,7 +182,9 @@ final class ScoreStore {
         }
         isWelcoming = !isSample && !defaults.bool(forKey: Self.welcomedKey)
         hidesScores = defaults.bool(forKey: Self.hidesScoresKey)
-        cyclesMenuBar = defaults.object(forKey: Self.cyclesMenuBarKey) as? Bool ?? true
+        menuBarChoice = defaults.string(forKey: Self.menuBarChoiceKey).flatMap(MenuBarChoice.init)
+            ?? (defaults.object(forKey: Self.cyclesMenuBarKey) as? Bool == false ? .one : .yours)
+        allowsAlerts = defaults.object(forKey: Self.allowsAlertsKey) as? Bool ?? true
         let muted = defaults.stringArray(forKey: Self.mutedKey) ?? []
         enabledAlerts = Set(AlertKind.allCases.filter { !muted.contains($0.rawValue) })
         mutedMatches = (defaults.dictionary(forKey: Self.mutedMatchesKey) as? [Match.ID: Date] ?? [:])
@@ -260,20 +267,22 @@ final class ScoreStore {
 
     // MARK: Menu bar
 
-    /// The live matches of followed teams, which take turns in the menu bar.
+    /// The live matches that take turns in the menu bar.
     var menuBarMatches: [Match] {
-        let yours = liveMatches.filter { $0.involves(followedTeams) }
-        return cyclesMenuBar ? yours : Array(yours.prefix(1))
+        switch menuBarChoice {
+        case .all: shownLiveMatches
+        case .yours: liveMatches.filter { $0.involves(followedTeams) }
+        case .one: Array(liveMatches.filter { $0.involves(followedTeams) }.prefix(1))
+        }
     }
-    /// The followed match to show in the menu bar, if one is being played.
+    /// The match to show in the menu bar, if one is being played.
     var menuBarMatch: Match? {
         let all = menuBarMatches
         return all.first { $0.id == menuBarTurn } ?? all.first
     }
-    /// Whether every live match of a followed team gets a turn, or only the first is shown.
-    var cyclesMenuBar: Bool {
+    var menuBarChoice: MenuBarChoice {
         didSet {
-            defaults.set(cyclesMenuBar, forKey: Self.cyclesMenuBarKey)
+            defaults.set(menuBarChoice.rawValue, forKey: Self.menuBarChoiceKey)
             keepMenuBarTurning()
         }
     }
@@ -305,9 +314,9 @@ final class ScoreStore {
         }
     }
 
-    /// A goal in a followed team's match shows at once, and stays a little longer.
+    /// A goal in any match taking turns shows at once, and stays a little longer.
     private func showInMenuBar(_ goal: MatchAlert) {
-        guard cyclesMenuBar, !goal.scorers.isEmpty, goal.match.involves(followedTeams) else { return }
+        guard !goal.scorers.isEmpty, menuBarMatches.contains(where: { $0.id == goal.match.id }) else { return }
         menuBarTurn = goal.match.id
         menuBarTurns?.cancel()
         menuBarTurns = nil
@@ -533,7 +542,8 @@ final class ScoreStore {
         enabledAlerts = Set(AlertKind.allCases)
         mutedMatches = [:]
         hidesScores = false
-        cyclesMenuBar = true
+        menuBarChoice = .yours
+        allowsAlerts = true
         showsFollowingOnly = false
         openOverrides = [:]
         revealedMatch = nil
@@ -544,8 +554,23 @@ final class ScoreStore {
         isWelcoming = true
     }
 
+    func sends(_ kind: AlertKind) -> Bool { allowsAlerts && enabledAlerts.contains(kind) }
+
+    func setAllowsAlerts(_ isOn: Bool) {
+        allowsAlerts = isOn
+        // Turning them on with none chosen would do nothing.
+        if isOn, enabledAlerts.isEmpty { AlertKind.allCases.forEach { setAlert($0, enabled: true) } }
+    }
+
     func setAlert(_ kind: AlertKind, enabled: Bool) {
-        if enabled { enabledAlerts.insert(kind) } else { enabledAlerts.remove(kind) }
+        if enabled {
+            // Asking for one kind while all are off means just that one.
+            if !allowsAlerts { enabledAlerts = [] }
+            enabledAlerts.insert(kind)
+            allowsAlerts = true
+        } else {
+            enabledAlerts.remove(kind)
+        }
         let muted = Set(AlertKind.allCases).subtracting(enabledAlerts)
         defaults.set(muted.map(\.rawValue).sorted(), forKey: Self.mutedKey)
     }
@@ -708,7 +733,7 @@ final class ScoreStore {
             celebrate(goal)
             showInMenuBar(goal)
         }
-        for alert in tracker.update(with: fresh, enabled: enabledAlerts) where alert.match.involves(followedTeams) && !isMuted(alert.match) {
+        for alert in tracker.update(with: fresh, enabled: enabledAlerts) where allowsAlerts && alert.match.involves(followedTeams) && !isMuted(alert.match) {
             onAlert?(alert)
         }
         return Set(results.filter { $0.1 == nil }.map(\.0))

@@ -81,7 +81,7 @@ private struct AlertChoices: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Notify me about my teams").font(.headline)
             ForEach(AlertKind.allCases) { kind in
-                Toggle(kind.name, isOn: Binding { store.enabledAlerts.contains(kind) } set: { store.setAlert(kind, enabled: $0) })
+                Toggle(kind.name, isOn: Binding { store.sends(kind) } set: { store.setAlert(kind, enabled: $0) })
             }
         }
         .fixedSize()

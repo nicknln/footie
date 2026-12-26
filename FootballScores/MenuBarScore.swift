@@ -1,5 +1,20 @@
 import AppKit
 
+/// Which live matches the menu bar shows.
+enum MenuBarChoice: String, CaseIterable, Identifiable {
+    case all, yours, one
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .all: "Cycle through all live matches"
+        case .yours: "Cycle through your teams' matches"
+        case .one: "Show one match"
+        }
+    }
+}
+
 /// A match in a few characters, such as "FUL 2–1 BHA 67'".
 @MainActor
 enum MenuBarScore {

@@ -34,8 +34,9 @@ struct MenuBarPanel: View {
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
             }
-            .buttonStyle(.borderless)
-            .padding(12)
+            .buttonStyle(FooterButtonStyle())
+            // With each button's own space, the text still lines up with the rest of the panel.
+            .padding(.horizontal, 4).padding(.vertical, 7)
         }
         .frame(width: 310)
         .onAppear { store.checkIfStale() }
@@ -64,5 +65,25 @@ struct MenuBarPanel: View {
         openWindow(id: "main")
         NSApp.activate()
         dismiss()
+    }
+}
+
+/// Lights up under the pointer, and a little more when pressed.
+private struct FooterButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration) }
+
+    private struct Face: View {
+        @State private var isHovering = false
+        let configuration: Configuration
+
+        var body: some View {
+            let isLit = isHovering || configuration.isPressed
+            configuration.label
+                .foregroundStyle(isLit ? AnyShapeStyle(.primary) : AnyShapeStyle(Palette.secondaryText))
+                .padding(.horizontal, 8).padding(.vertical, 5)
+                .background(.primary.opacity(configuration.isPressed ? 0.16 : isHovering ? 0.08 : 0), in: .rect(cornerRadius: 6))
+                .contentShape(.rect)
+                .onHover { isHovering = $0 }
+        }
     }
 }

@@ -10,6 +10,14 @@ struct Release: Identifiable, Equatable {
     var id: String { version }
 
     static let all = [
+        Release(version: "1.9", changes: [
+            Change(symbol: "menubar.rectangle", title: "All live scores in the menu bar",
+                   text: "Choose in Settings to cycle through every live match. When someone scores, that match shows straight away."),
+            Change(symbol: "bell.badge", title: "One switch for notifications",
+                   text: "Allow notifications, in Settings, shows whether they're on and turns them on or off together."),
+            Change(symbol: "cursorarrow.rays", title: "Clearer menu bar buttons",
+                   text: "Open Football Scores and Quit light up when you point at them."),
+        ]),
         Release(version: "1.8", changes: [
             Change(symbol: "menubar.rectangle", title: "Every match in the menu bar",
                    text: "Your teams' live matches take turns in the menu bar, and a goal shows straight away. Choose one match in Settings if you prefer."),

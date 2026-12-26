@@ -57,12 +57,53 @@ struct MenuBarTests {
     @Test func showingOneMatchStaysPutAndIsRemembered() async throws {
         let defaults = UserDefaults(suiteName: UUID().uuidString)!, provider = ThreeMatches()
         let store = try await makeStore(provider, defaults: defaults, following: ["A", "C"])
-        store.cyclesMenuBar = false
+        store.menuBarChoice = .one
         store.showNextInMenuBar()
         await provider.score()
         await store.refreshAll()
         #expect(store.menuBarMatch?.id == "A")
-        #expect(!ScoreStore(provider: provider, defaults: defaults).cyclesMenuBar)
+        #expect(ScoreStore(provider: provider, defaults: defaults).menuBarChoice == .one)
+    }
+
+    @Test func everyMatchCanTakeTurnsWithoutFollowingAnyone() async throws {
+        let provider = ThreeMatches()
+        let store = try await makeStore(provider, defaults: UserDefaults(suiteName: UUID().uuidString)!, following: [])
+        #expect(store.menuBarMatch == nil)
+        store.menuBarChoice = .all
+        #expect(store.menuBarMatches.map(\.id) == ["A", "B", "C"])
+        await provider.score()
+        await store.refreshAll()
+        #expect(store.menuBarMatch?.id == "C")
+        store.setLeagues([.laLiga]) // Leagues hidden from the timeline stay out of the menu bar too.
+        #expect(store.menuBarMatch == nil)
+    }
+
+    @Test func keepsTheChoiceMadeInTheLastVersion() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        #expect(ScoreStore(provider: ThreeMatches(), defaults: defaults).menuBarChoice == .yours)
+        defaults.set(false, forKey: "cyclesMenuBar")
+        #expect(ScoreStore(provider: ThreeMatches(), defaults: defaults).menuBarChoice == .one)
+    }
+
+    @Test func oneSwitchStopsEveryAlertAndRemembersTheKinds() async throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!, provider = ThreeMatches()
+        let store = try await makeStore(provider, defaults: defaults, following: ["C"])
+        var sent = 0
+        store.onAlert = { _ in sent += 1 }
+        store.setAlert(.kickoff, enabled: false)
+        store.setAllowsAlerts(false)
+        await provider.score()
+        await store.refreshAll()
+        #expect(sent == 0)
+        #expect(!ScoreStore(provider: provider, defaults: defaults).allowsAlerts)
+        store.setAllowsAlerts(true)
+        #expect(store.enabledAlerts == [.goal, .fullTime])
+        await provider.score()
+        await store.refreshAll()
+        #expect(sent == 1)
+        AlertKind.allCases.forEach { store.setAlert($0, enabled: false) }
+        store.setAllowsAlerts(true)
+        #expect(store.enabledAlerts == Set(AlertKind.allCases))
     }
 
     @Test func takesTurnsByItself() async throws {

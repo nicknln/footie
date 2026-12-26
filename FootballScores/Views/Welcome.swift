@@ -291,7 +291,7 @@ private struct AlertStep: View {
             banner(team?.shortName ?? "Your team")
             VStack(spacing: 0) {
                 ForEach(AlertKind.allCases) { kind in
-                    Toggle(isOn: Binding { store.enabledAlerts.contains(kind) } set: { store.setAlert(kind, enabled: $0) }) {
+                    Toggle(isOn: Binding { store.sends(kind) } set: { store.setAlert(kind, enabled: $0) }) {
                         HStack(spacing: 12) {
                             Image(systemName: symbol(kind)).font(.title3).foregroundStyle(Palette.accent).frame(width: 26)
                             VStack(alignment: .leading, spacing: 1) {
@@ -311,7 +311,9 @@ private struct AlertStep: View {
     }
 
     @ViewBuilder private var status: some View {
-        if notifier.isAllowed {
+        if notifier.isAllowed, !store.allowsAlerts {
+            Button("Turn On Notifications") { store.setAllowsAlerts(true) }
+        } else if notifier.isAllowed {
             Label("Notifications are on", systemImage: "checkmark.circle.fill").foregroundStyle(.live).fontWeight(.semibold)
         } else if let problem = notifier.problem {
             HStack {

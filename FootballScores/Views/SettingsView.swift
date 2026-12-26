@@ -27,14 +27,23 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Picker("Live scores", selection: $store.cyclesMenuBar) {
-                    Text("Cycle through your teams' matches").tag(true)
-                    Text("Show one match").tag(false)
+                Picker("Live scores", selection: $store.menuBarChoice) {
+                    ForEach(MenuBarChoice.allCases) { Text($0.name).tag($0) }
                 }
             } header: {
                 Text("Menu bar")
+            } footer: {
+                if store.menuBarChoice != .one {
+                    Text("Changes every 8 seconds. When someone scores, that match shows straight away.").foregroundStyle(.secondary)
+                }
             }
+            // On only if macOS allows them too, so the switch never says one thing while the Mac does another.
+            let sendsAlerts = store.allowsAlerts && notifier.isAllowed
             Section {
+                Toggle("Allow notifications", isOn: Binding { sendsAlerts } set: { isOn in
+                    store.setAllowsAlerts(isOn)
+                    if isOn { notifier.requestPermission() }
+                })
                 ForEach(AlertKind.allCases) { kind in
                     Toggle(kind.name, isOn: Binding(
                         get: { store.enabledAlerts.contains(kind) },
@@ -43,9 +52,10 @@ struct SettingsView: View {
                             if isOn { notifier.requestPermission() }
                         }
                     ))
+                    .disabled(!sendsAlerts)
                 }
             } header: {
-                Text("Notify me about")
+                Text("Notifications")
             } footer: {
                 Text("For matches involving teams you follow, while Football Scores is running.")
                     .foregroundStyle(.secondary)
