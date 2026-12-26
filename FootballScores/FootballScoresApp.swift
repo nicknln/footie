@@ -181,7 +181,8 @@ private struct MenuBarLabel: View {
     var body: some View {
         Group {
             if let match = store.menuBarMatch {
-                Text("\(match.home.abbreviation) \(match.homeScore)–\(match.awayScore) \(match.away.abbreviation) \(match.statusText)")
+                Text(MenuBarScore.padded(match, among: store.menuBarMatches))
+                    .accessibilityLabel(match.spoken)
             } else {
                 Image(systemName: "soccerball")
                     .accessibilityLabel("Football Scores")

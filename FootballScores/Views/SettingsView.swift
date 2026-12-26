@@ -6,6 +6,7 @@ struct SettingsView: View {
     @AppStorage(Appearance.key) private var appearance = Appearance.system
 
     var body: some View {
+        @Bindable var store = store
         Form {
             Section {
                 Picker("Appearance", selection: $appearance) {
@@ -24,6 +25,14 @@ struct SettingsView: View {
             } footer: {
                 Text("Shown in the timeline and sidebar. Your teams' matches always show.")
                     .foregroundStyle(.secondary)
+            }
+            Section {
+                Picker("Live scores", selection: $store.cyclesMenuBar) {
+                    Text("Cycle through your teams' matches").tag(true)
+                    Text("Show one match").tag(false)
+                }
+            } header: {
+                Text("Menu bar")
             }
             Section {
                 ForEach(AlertKind.allCases) { kind in

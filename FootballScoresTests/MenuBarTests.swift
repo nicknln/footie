@@ -1,0 +1,85 @@
+import Foundation
+import Testing
+@testable import FootballScores
+
+@MainActor
+struct MenuBarTests {
+    /// Three live matches, where the test sets the last one's score.
+    private actor ThreeMatches: ScoreProvider {
+        private var goals = 0
+        private var isOver = false
+        func score() { goals += 1 }
+        func finish() { isOver = true }
+        func matches(in league: League, on day: Date) async throws -> [Match] {
+            func team(_ id: String) -> Team { Team(id: id, name: id, shortName: id, abbreviation: id, logo: nil) }
+            guard league == .premierLeague else { return [] }
+            return ["A", "B", "C"].map {
+                Match(id: $0, league: league, kickoff: .now.addingTimeInterval(-60), home: team($0), away: team($0 + "2"), homeScore: 0,
+                      awayScore: $0 == "C" ? goals : 0, shootout: nil, phase: isOver && $0 != "A" ? .finished(label: "FT") : .live(clock: "9'"),
+                      venue: nil, events: [])
+            }
+        }
+        func matches(in league: League, monthOf date: Date) async throws -> [Match] { [] }
+        func table(of league: League) async throws -> [Standing] { [] }
+        func leaders(of league: League) async throws -> Leaders { Leaders(scorers: [], assists: []) }
+        func detail(of match: Match) async throws -> MatchDetail { MatchDetail(stats: [], city: nil, attendance: nil) }
+    }
+
+    private func makeStore(_ provider: ThreeMatches, defaults: UserDefaults, following: [String]) async throws -> ScoreStore {
+        let store = ScoreStore(provider: provider, defaults: defaults)
+        await store.refreshAll()
+        for id in following { store.toggleFollow(try #require(store.match(id)).home) }
+        return store
+    }
+
+    @Test func onlyYourTeamsMatchesTakeTurns() async throws {
+        let store = try await makeStore(ThreeMatches(), defaults: UserDefaults(suiteName: UUID().uuidString)!, following: ["A", "C"])
+        #expect(store.menuBarMatch?.id == "A")
+        store.showNextInMenuBar()
+        #expect(store.menuBarMatch?.id == "C")
+        store.showNextInMenuBar()
+        #expect(store.menuBarMatch?.id == "A")
+    }
+
+    @Test func goalsJumpTheQueueAndFinishedMatchesLeaveIt() async throws {
+        let provider = ThreeMatches()
+        let store = try await makeStore(provider, defaults: UserDefaults(suiteName: UUID().uuidString)!, following: ["A", "B", "C"])
+        #expect(store.menuBarMatch?.id == "A")
+        await provider.score() // For the side that isn't followed, which matters just as much here.
+        await store.refreshAll()
+        #expect(store.menuBarMatch?.id == "C")
+        await provider.finish()
+        await store.refreshAll()
+        #expect(store.menuBarMatches.map(\.id) == ["A"])
+        #expect(store.menuBarMatch?.id == "A")
+    }
+
+    @Test func showingOneMatchStaysPutAndIsRemembered() async throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!, provider = ThreeMatches()
+        let store = try await makeStore(provider, defaults: defaults, following: ["A", "C"])
+        store.cyclesMenuBar = false
+        store.showNextInMenuBar()
+        await provider.score()
+        await store.refreshAll()
+        #expect(store.menuBarMatch?.id == "A")
+        #expect(!ScoreStore(provider: provider, defaults: defaults).cyclesMenuBar)
+    }
+
+    @Test func takesTurnsByItself() async throws {
+        let store = try await makeStore(ThreeMatches(), defaults: UserDefaults(suiteName: UUID().uuidString)!, following: ["A", "C"])
+        try await Task.sleep(for: ScoreStore.menuBarTurnTime + .seconds(2))
+        #expect(store.menuBarMatch?.id == "C")
+    }
+
+    @Test func turnsAreEquallyWide() async throws {
+        func match(_ home: String, _ away: String, _ clock: String) -> Match {
+            func team(_ name: String) -> Team { Team(id: name, name: name, shortName: name, abbreviation: name, logo: nil) }
+            return Match(id: home, league: .premierLeague, kickoff: .now, home: team(home), away: team(away), homeScore: 1, awayScore: 0,
+                         shootout: nil, phase: .live(clock: clock), venue: nil, events: [])
+        }
+        let all = [match("WHU", "MNC", "45'+2'"), match("LIV", "FUL", "HT")]
+        let widths = all.map { MenuBarScore.width(MenuBarScore.padded($0, among: all)) }
+        #expect(abs(widths[0] - widths[1]) < 1.5)
+        #expect(MenuBarScore.padded(all[0], among: [all[0]]) == "WHU 1–0 MNC 45'+2'")
+    }
+}

@@ -158,6 +158,7 @@ final class ScoreStore {
     private static let leaguesKey = "leagues"
     private static let welcomedKey = "welcomed"
     private static let hidesScoresKey = "hidesScores"
+    private static let cyclesMenuBarKey = "cyclesMenuBar"
     private static let seenVersionKey = "seenVersion"
 
     init(provider: any ScoreProvider, isSample: Bool = false, defaults: UserDefaults = .standard) {
@@ -176,6 +177,7 @@ final class ScoreStore {
         }
         isWelcoming = !isSample && !defaults.bool(forKey: Self.welcomedKey)
         hidesScores = defaults.bool(forKey: Self.hidesScoresKey)
+        cyclesMenuBar = defaults.object(forKey: Self.cyclesMenuBarKey) as? Bool ?? true
         let muted = defaults.stringArray(forKey: Self.mutedKey) ?? []
         enabledAlerts = Set(AlertKind.allCases.filter { !muted.contains($0.rawValue) })
         mutedMatches = (defaults.dictionary(forKey: Self.mutedMatchesKey) as? [Match.ID: Date] ?? [:])
@@ -256,8 +258,61 @@ final class ScoreStore {
         return "Couldn't update \(names.formatted(.list(type: .and)))."
     }
 
+    // MARK: Menu bar
+
+    /// The live matches of followed teams, which take turns in the menu bar.
+    var menuBarMatches: [Match] {
+        let yours = liveMatches.filter { $0.involves(followedTeams) }
+        return cyclesMenuBar ? yours : Array(yours.prefix(1))
+    }
     /// The followed match to show in the menu bar, if one is being played.
-    var menuBarMatch: Match? { liveMatches.first { $0.involves(followedTeams) } }
+    var menuBarMatch: Match? {
+        let all = menuBarMatches
+        return all.first { $0.id == menuBarTurn } ?? all.first
+    }
+    /// Whether every live match of a followed team gets a turn, or only the first is shown.
+    var cyclesMenuBar: Bool {
+        didSet {
+            defaults.set(cyclesMenuBar, forKey: Self.cyclesMenuBarKey)
+            keepMenuBarTurning()
+        }
+    }
+    private var menuBarTurn: Match.ID?
+    @ObservationIgnored private var menuBarTurns: Task<Void, Never>?
+    static let menuBarTurnTime: Duration = .seconds(8)
+    static let menuBarGoalTime: Duration = .seconds(20)
+
+    func showNextInMenuBar() {
+        let all = menuBarMatches
+        guard let shown = menuBarMatch, let index = all.firstIndex(where: { $0.id == shown.id }) else { return }
+        menuBarTurn = all[(index + 1) % all.count].id
+    }
+
+    /// Runs only while there are matches to take turns, so nothing wakes the Mac the rest of the time.
+    private func keepMenuBarTurning(first: Duration = menuBarTurnTime) {
+        guard menuBarMatches.count > 1 else {
+            menuBarTurns?.cancel()
+            menuBarTurns = nil
+            return
+        }
+        guard menuBarTurns == nil else { return }
+        menuBarTurns = Task { [weak self] in
+            var wait = first
+            while (try? await Task.sleep(for: wait, tolerance: .seconds(1))) != nil {
+                self?.showNextInMenuBar()
+                wait = Self.menuBarTurnTime
+            }
+        }
+    }
+
+    /// A goal in a followed team's match shows at once, and stays a little longer.
+    private func showInMenuBar(_ goal: MatchAlert) {
+        guard cyclesMenuBar, !goal.scorers.isEmpty, goal.match.involves(followedTeams) else { return }
+        menuBarTurn = goal.match.id
+        menuBarTurns?.cancel()
+        menuBarTurns = nil
+        keepMenuBarTurning(first: Self.menuBarGoalTime)
+    }
 
     // MARK: Goals
 
@@ -436,6 +491,7 @@ final class ScoreStore {
         followedTeams.formSymmetricDifference([team.id])
         mark(team.id).isOn = followedTeams.contains(team.id)
         defaults.set(followedTeams.sorted(), forKey: Self.followedKey)
+        keepMenuBarTurning()
     }
 
     /// Choosing none shows them all.
@@ -477,6 +533,7 @@ final class ScoreStore {
         enabledAlerts = Set(AlertKind.allCases)
         mutedMatches = [:]
         hidesScores = false
+        cyclesMenuBar = true
         showsFollowingOnly = false
         openOverrides = [:]
         revealedMatch = nil
@@ -642,11 +699,15 @@ final class ScoreStore {
         // Competitions that failed keep their last known scores.
         let fresh = results.flatMap { $0.1 ?? [] }
         merge(fresh)
+        keepMenuBarTurning()
         if results.contains(where: { $0.1 != nil }) { lastUpdated = .now }
 
         // Goals are celebrated in the window even with their notifications turned off.
         var goals = tracker
-        goals.update(with: fresh, enabled: [.goal]).forEach(celebrate)
+        for goal in goals.update(with: fresh, enabled: [.goal]) {
+            celebrate(goal)
+            showInMenuBar(goal)
+        }
         for alert in tracker.update(with: fresh, enabled: enabledAlerts) where alert.match.involves(followedTeams) && !isMuted(alert.match) {
             onAlert?(alert)
         }
