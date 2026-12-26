@@ -12,6 +12,8 @@ xcodebuild -project FootballScores.xcodeproj -scheme FootballScores -configurati
   || { grep 'error: ' "$out/build.log"; exit 1; }
 mkdir "$work/root"
 ditto "$out/derived/Build/Products/Release/FootballScores.app" "$work/root/Football Scores.app"
+# Building tells macOS about this copy, which can leave the installed app with a blank icon in notifications.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$out/derived/Build/Products/Release/FootballScores.app" || true
 version=$(defaults read "$work/root/Football Scores.app/Contents/Info" CFBundleShortVersionString)
 # Always install in Applications, even if another copy of the app is somewhere else.
 pkgbuild --analyze --root "$work/root" "$work/components.plist" > /dev/null

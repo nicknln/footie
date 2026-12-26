@@ -291,6 +291,7 @@ final class ScoreStore {
         didSet {
             defaults.set(menuBarChoice.rawValue, forKey: Self.menuBarChoiceKey)
             keepMenuBarTurning()
+            checkIfStale()
         }
     }
     private var menuBarTurn: Match.ID?
@@ -993,7 +994,7 @@ final class ScoreStore {
     /// Catches up when scores come back into view after being checked less often.
     func checkIfStale() {
         let age = lastUpdated.map { Date.now.timeIntervalSince($0) } ?? .infinity
-        if age > (liveMatches.isEmpty ? 300 : 30) { checkSoon() }
+        if age > (liveMatches.isEmpty ? 300 : 15) { checkSoon() }
     }
 
     /// Checks often during matches, then waits until shortly before the next one.
@@ -1001,8 +1002,11 @@ final class ScoreStore {
         if !isOnline { return .seconds(3600) } // Checks at once when the connection is back.
         let live = liveMatches
         if !live.isEmpty {
-            // With nobody looking and no alerts due, there's less hurry.
-            return .seconds(isWindowVisible || live.contains { $0.involves(followedTeams) } ? 30 : 120)
+            // A feed that keeps failing gets a rest.
+            if failedChecks > 2 { return .seconds(60) }
+            // With nobody looking, no alerts due and nothing live in the menu bar, there's less hurry.
+            let isAwaited = isWindowVisible || live.contains { $0.involves(followedTeams) } || menuBarMatches.contains(where: \.isLive)
+            return .seconds(isAwaited ? 15 : 120)
         }
         if failedChecks > 0 { return .seconds(min(60 << min(failedChecks - 1, 4), 900)) }
         if !currentMatches(at: now).isEmpty { return .seconds(60) }

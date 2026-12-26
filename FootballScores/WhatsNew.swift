@@ -10,6 +10,10 @@ struct Release: Identifiable, Equatable {
     var id: String { version }
 
     static let all = [
+        Release(version: "2.4", changes: [
+            Change(symbol: "bolt", title: "Faster goals",
+                   text: "Scores are checked every 15 seconds during live matches, for every match in your menu bar, not just your teams'."),
+        ]),
         Release(version: "2.3", changes: [
             Change(symbol: "figure.soccer", title: "Who scored, in the menu bar",
                    text: "GOAL! now names the scorer, and a scored penalty flashes PENALTY! instead."),

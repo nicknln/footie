@@ -142,7 +142,7 @@ struct StoreTests {
         #expect(store.timeline.live.map(\.id) == ["sample4"])
         #expect(store.timeline.future.flatMap(\.matches).map(\.id) == ["sample8"])
         #expect(ScoreStore(provider: SampleScoreProvider(), defaults: defaults).isFollowing(match.home))
-        #expect(store.pollInterval() == .seconds(30))
+        #expect(store.pollInterval() == .seconds(15))
     }
 
     @Test func previewsOnlyFollowedTeamsNextMatch() async throws {

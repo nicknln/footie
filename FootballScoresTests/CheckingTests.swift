@@ -66,11 +66,15 @@ struct CheckingTests {
     @Test func liveMatchesSlowDownOnlyWhenNobodyIsWaiting() async {
         let store = store(Counting([match(.now, .live(clock: "5'"))]))
         await store.refreshAll()
-        #expect(store.pollInterval() == .seconds(30))
+        #expect(store.pollInterval() == .seconds(15))
         store.windowChanged(isVisible: false, isClosed: true)
         #expect(store.pollInterval() == .seconds(120))
+        store.menuBarChoice = .all // Any goal is now announced in the menu bar.
+        #expect(store.pollInterval() == .seconds(15))
+        store.menuBarChoice = .yours
+        #expect(store.pollInterval() == .seconds(120))
         store.toggleFollow(match(.now).home)
-        #expect(store.pollInterval() == .seconds(30))
+        #expect(store.pollInterval() == .seconds(15))
     }
 
     @Test func overlappingRefreshesShareOneRequest() async {
