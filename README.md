@@ -11,7 +11,7 @@ Live football scores for your Mac, in a native app. It covers the **Premier Leag
 - **Timeline:** results, live matches and fixtures in one list that opens at now.
 - **Teams you follow:** their matches stand out in club colours, tagged home or away. Each team's page has its results, fixtures and season so far.
 - **Alerts:** get told about kick-offs, goals and full time, and mute any match you don't want to hear about.
-- **Menu bar:** live scores take turns, for your teams or every match, without opening the window.
+- **Menu bar:** live scores and today's results take turns, for your teams or every match, without opening the window.
 - **This Week:** the biggest win, who climbed or fell, who was sent off, and how the table moved.
 - **Ask:** type or say a question, such as "How many points are Arsenal and Man City apart?" or "Who do Leeds play next?"
 - **Hide scores:** cover up finished matches until you've watched them, and find out whether one is worth your time without spoilers.

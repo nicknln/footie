@@ -41,17 +41,45 @@ struct MenuBarTests {
         #expect(store.menuBarMatch?.id == "A")
     }
 
-    @Test func goalsJumpTheQueueAndFinishedMatchesLeaveIt() async throws {
+    @Test func goalsAndFullTimeJumpTheQueue() async throws {
         let provider = ThreeMatches()
         let store = try await makeStore(provider, defaults: UserDefaults(suiteName: UUID().uuidString)!, following: ["A", "B", "C"])
         #expect(store.menuBarMatch?.id == "A")
         await provider.score() // For the side that isn't followed, which matters just as much here.
         await store.refreshAll()
         #expect(store.menuBarMatch?.id == "C")
+        store.showNextInMenuBar()
+        #expect(store.menuBarMatch?.id == "A")
         await provider.finish()
         await store.refreshAll()
-        #expect(store.menuBarMatches.map(\.id) == ["A"])
+        // Live matches come first, and results stay.
+        #expect(store.menuBarMatches.map(\.id) == ["A", "B", "C"])
+        #expect(store.menuBarMatch?.isFinished == true)
+    }
+
+    @Test func oneMatchPrefersALiveOneThenTheLatestResult() async throws {
+        let provider = ThreeMatches()
+        let store = try await makeStore(provider, defaults: UserDefaults(suiteName: UUID().uuidString)!, following: ["A", "B"])
+        store.menuBarChoice = .one
+        await provider.finish()
+        await store.refreshAll()
         #expect(store.menuBarMatch?.id == "A")
+        store.toggleFollow(try #require(store.match("A")).home)
+        #expect(store.menuBarMatch?.id == "B")
+    }
+
+    @Test func hiddenScoresStayHiddenAtFullTime() async throws {
+        let provider = ThreeMatches()
+        let store = try await makeStore(provider, defaults: UserDefaults(suiteName: UUID().uuidString)!, following: ["C"])
+        await provider.score()
+        await provider.finish()
+        await store.refreshAll()
+        let match = try #require(store.menuBarMatch)
+        #expect(MenuBarScore.text(match, isHidden: store.hides(match)) == "C 0–1 C2 FT")
+        store.hidesScores = true
+        #expect(MenuBarScore.text(match, isHidden: store.hides(match)) == "C v C2 FT")
+        #expect(!MenuBarScore.padded(match, among: [match], hides: store.hides).contains("1"))
+        #expect(!store.spoken(match).contains("1"))
     }
 
     @Test func showingOneMatchStaysPutAndIsRemembered() async throws {

@@ -27,7 +27,7 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Picker("Live scores", selection: $store.menuBarChoice) {
+                Picker("Scores", selection: $store.menuBarChoice) {
                     ForEach(MenuBarChoice.allCases) { Text($0.name).tag($0) }
                 }
                 if store.menuBarChoice != .one {
@@ -40,9 +40,10 @@ struct SettingsView: View {
             } header: {
                 Text("Menu bar")
             } footer: {
-                if store.menuBarChoice != .one {
-                    Text("When someone scores, that match shows straight away.").foregroundStyle(.secondary)
-                }
+                Text(store.menuBarChoice == .one
+                    ? "Your teams' live match, or their latest result today."
+                    : "Live scores and today's results. A goal or full time shows straight away.")
+                    .foregroundStyle(.secondary)
             }
             // On only if macOS allows them too, so the switch never says one thing while the Mac does another.
             let sendsAlerts = store.allowsAlerts && notifier.isAllowed

@@ -8,24 +8,25 @@ struct MenuBarPanel: View {
     var body: some View {
         let live = store.shownLiveMatches
         let shown = live.isEmpty ? store.todaysMatches.filter { store.isYours($0) } : live
+        let results = store.menuBarResults.filter { !shown.contains($0) }
 
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(live.isEmpty ? "Your teams today" : "Live now").font(.headline)
+                Text(!live.isEmpty ? "Live now" : shown.isEmpty && !results.isEmpty ? "Full time" : "Your teams today").font(.headline)
                 Spacer()
                 if store.isSample { Text("Sample data").font(.caption).foregroundStyle(Palette.secondaryText) }
             }
             .padding(12)
 
-            if shown.isEmpty {
+            if shown.isEmpty && results.isEmpty {
                 Text("Your teams aren't playing today, and nothing is live.")
                     .foregroundStyle(Palette.secondaryText)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 16)
-            } else if shown.count > 7 {
-                ScrollView { rows(shown) }.frame(height: 400)
+            } else if shown.count + results.count > 6 {
+                ScrollView { sections(shown, results) }.frame(height: 400)
             } else {
-                rows(shown)
+                sections(shown, results)
             }
 
             Divider()
@@ -40,6 +41,16 @@ struct MenuBarPanel: View {
         }
         .frame(width: 310)
         .onAppear { store.checkIfStale() }
+    }
+
+    private func sections(_ shown: [Match], _ results: [Match]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !shown.isEmpty { rows(shown) }
+            if !results.isEmpty {
+                if !shown.isEmpty { Text("Full time").font(.headline).padding(.horizontal, 12).padding(.vertical, 6) }
+                rows(results)
+            }
+        }
     }
 
     private func rows(_ matches: [Match]) -> some View {

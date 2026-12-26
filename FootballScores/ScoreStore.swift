@@ -270,15 +270,19 @@ final class ScoreStore {
 
     // MARK: Menu bar
 
-    /// The live matches that take turns in the menu bar.
+    /// The matches that take turns in the menu bar: live ones, then today's results.
     var menuBarMatches: [Match] {
         switch menuBarChoice {
-        case .all: shownLiveMatches
-        case .yours: liveMatches.filter { $0.involves(followedTeams) }
-        case .one: Array(liveMatches.filter { $0.involves(followedTeams) }.prefix(1))
+        case .all, .yours: menuBarLive + menuBarResults
+        case .one: (menuBarLive.first ?? menuBarResults.last).map { [$0] } ?? []
         }
     }
-    /// The match to show in the menu bar, if one is being played.
+    private var menuBarLive: [Match] { liveMatches.filter(isInMenuBar) }
+    var menuBarResults: [Match] { todaysMatches.filter { $0.isFinished && isInMenuBar($0) } }
+    private func isInMenuBar(_ match: Match) -> Bool {
+        menuBarChoice == .all ? isShown(match) : match.involves(followedTeams)
+    }
+    /// The match to show in the menu bar, if there is one.
     var menuBarMatch: Match? {
         let all = menuBarMatches
         return all.first { $0.id == menuBarTurn } ?? all.first
@@ -328,10 +332,10 @@ final class ScoreStore {
         }
     }
 
-    /// A goal in any match taking turns shows at once, and stays at least 20 seconds.
-    private func showInMenuBar(_ goal: MatchAlert) {
-        guard !goal.scorers.isEmpty, menuBarMatches.contains(where: { $0.id == goal.match.id }) else { return }
-        menuBarTurn = goal.match.id
+    /// A goal or full time in any match taking turns shows at once, and stays at least 20 seconds.
+    private func showInMenuBar(_ news: MatchAlert) {
+        guard news.kind == .fullTime || !news.scorers.isEmpty, menuBarMatches.contains(where: { $0.id == news.match.id }) else { return }
+        menuBarTurn = news.match.id
         menuBarTurns?.cancel()
         menuBarTurns = nil
         keepMenuBarTurning(first: max(Self.menuBarGoalSeconds, menuBarSeconds))
@@ -748,6 +752,9 @@ final class ScoreStore {
             celebrate(goal)
             showInMenuBar(goal)
         }
+        // Checked apart from goals, because one that arrives with the final whistle is reported only as full time.
+        var endings = tracker
+        endings.update(with: fresh, enabled: [.fullTime]).forEach(showInMenuBar)
         for alert in tracker.update(with: fresh, enabled: enabledAlerts) where allowsAlerts && alert.match.involves(followedTeams) && !isMuted(alert.match) {
             onAlert?(alert)
         }
