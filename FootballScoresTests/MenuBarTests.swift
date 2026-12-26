@@ -108,8 +108,19 @@ struct MenuBarTests {
 
     @Test func takesTurnsByItself() async throws {
         let store = try await makeStore(ThreeMatches(), defaults: UserDefaults(suiteName: UUID().uuidString)!, following: ["A", "C"])
-        try await Task.sleep(for: ScoreStore.menuBarTurnTime + .seconds(2))
+        store.menuBarSeconds = 120
+        store.menuBarSeconds = 5 // A shorter time counts at once, not after the two minutes.
+        try await Task.sleep(for: .seconds(7))
         #expect(store.menuBarMatch?.id == "C")
+    }
+
+    @Test func remembersTheTimeAndIgnoresNonsense() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        #expect(ScoreStore(provider: ThreeMatches(), defaults: defaults).menuBarSeconds == 10)
+        ScoreStore(provider: ThreeMatches(), defaults: defaults).menuBarSeconds = 60
+        #expect(ScoreStore(provider: ThreeMatches(), defaults: defaults).menuBarSeconds == 60)
+        defaults.set(-3, forKey: "menuBarSeconds")
+        #expect(ScoreStore(provider: ThreeMatches(), defaults: defaults).menuBarSeconds == 10)
     }
 
     @Test func turnsAreEquallyWide() async throws {

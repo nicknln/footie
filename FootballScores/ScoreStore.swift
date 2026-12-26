@@ -161,6 +161,7 @@ final class ScoreStore {
     private static let welcomedKey = "welcomed"
     private static let hidesScoresKey = "hidesScores"
     private static let menuBarChoiceKey = "menuBarChoice"
+    private static let menuBarSecondsKey = "menuBarSeconds"
     /// What 1.8 saved: whether to cycle, or show one match.
     private static let cyclesMenuBarKey = "cyclesMenuBar"
     private static let allowsAlertsKey = "allowsAlerts"
@@ -184,6 +185,8 @@ final class ScoreStore {
         hidesScores = defaults.bool(forKey: Self.hidesScoresKey)
         menuBarChoice = defaults.string(forKey: Self.menuBarChoiceKey).flatMap(MenuBarChoice.init)
             ?? (defaults.object(forKey: Self.cyclesMenuBarKey) as? Bool == false ? .one : .yours)
+        let seconds = defaults.integer(forKey: Self.menuBarSecondsKey)
+        menuBarSeconds = Self.menuBarTimes.contains(seconds) ? seconds : 10
         allowsAlerts = defaults.object(forKey: Self.allowsAlertsKey) as? Bool ?? true
         let muted = defaults.stringArray(forKey: Self.mutedKey) ?? []
         enabledAlerts = Set(AlertKind.allCases.filter { !muted.contains($0.rawValue) })
@@ -288,8 +291,18 @@ final class ScoreStore {
     }
     private var menuBarTurn: Match.ID?
     @ObservationIgnored private var menuBarTurns: Task<Void, Never>?
-    static let menuBarTurnTime: Duration = .seconds(8)
-    static let menuBarGoalTime: Duration = .seconds(20)
+    /// How long each match shows before the next one's turn.
+    var menuBarSeconds: Int {
+        didSet {
+            defaults.set(menuBarSeconds, forKey: Self.menuBarSecondsKey)
+            // Starts at once, instead of after the rest of what could be a long turn.
+            menuBarTurns?.cancel()
+            menuBarTurns = nil
+            keepMenuBarTurning()
+        }
+    }
+    static let menuBarTimes = [5, 10, 30, 60, 120, 300]
+    static let menuBarGoalSeconds = 20
 
     func showNextInMenuBar() {
         let all = menuBarMatches
@@ -298,7 +311,7 @@ final class ScoreStore {
     }
 
     /// Runs only while there are matches to take turns, so nothing wakes the Mac the rest of the time.
-    private func keepMenuBarTurning(first: Duration = menuBarTurnTime) {
+    private func keepMenuBarTurning(first: Int? = nil) {
         guard menuBarMatches.count > 1 else {
             menuBarTurns?.cancel()
             menuBarTurns = nil
@@ -307,20 +320,21 @@ final class ScoreStore {
         guard menuBarTurns == nil else { return }
         menuBarTurns = Task { [weak self] in
             var wait = first
-            while (try? await Task.sleep(for: wait, tolerance: .seconds(1))) != nil {
+            while let seconds = wait ?? self?.menuBarSeconds,
+                  (try? await Task.sleep(for: .seconds(seconds), tolerance: .seconds(1))) != nil {
                 self?.showNextInMenuBar()
-                wait = Self.menuBarTurnTime
+                wait = nil
             }
         }
     }
 
-    /// A goal in any match taking turns shows at once, and stays a little longer.
+    /// A goal in any match taking turns shows at once, and stays at least 20 seconds.
     private func showInMenuBar(_ goal: MatchAlert) {
         guard !goal.scorers.isEmpty, menuBarMatches.contains(where: { $0.id == goal.match.id }) else { return }
         menuBarTurn = goal.match.id
         menuBarTurns?.cancel()
         menuBarTurns = nil
-        keepMenuBarTurning(first: Self.menuBarGoalTime)
+        keepMenuBarTurning(first: max(Self.menuBarGoalSeconds, menuBarSeconds))
     }
 
     // MARK: Goals
@@ -543,6 +557,7 @@ final class ScoreStore {
         mutedMatches = [:]
         hidesScores = false
         menuBarChoice = .yours
+        menuBarSeconds = 10
         allowsAlerts = true
         showsFollowingOnly = false
         openOverrides = [:]

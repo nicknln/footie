@@ -30,11 +30,18 @@ struct SettingsView: View {
                 Picker("Live scores", selection: $store.menuBarChoice) {
                     ForEach(MenuBarChoice.allCases) { Text($0.name).tag($0) }
                 }
+                if store.menuBarChoice != .one {
+                    Picker("Show each match for", selection: $store.menuBarSeconds) {
+                        ForEach(ScoreStore.menuBarTimes, id: \.self) { seconds in
+                            Text(Duration.seconds(seconds).formatted(.units(allowed: [.minutes, .seconds], width: .wide))).tag(seconds)
+                        }
+                    }
+                }
             } header: {
                 Text("Menu bar")
             } footer: {
                 if store.menuBarChoice != .one {
-                    Text("Changes every 8 seconds. When someone scores, that match shows straight away.").foregroundStyle(.secondary)
+                    Text("When someone scores, that match shows straight away.").foregroundStyle(.secondary)
                 }
             }
             // On only if macOS allows them too, so the switch never says one thing while the Mac does another.
